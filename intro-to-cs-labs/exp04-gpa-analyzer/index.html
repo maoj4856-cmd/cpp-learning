@@ -1,0 +1,514 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>大学生课程成绩与学分绩点（GPA）可视化分析工具</title>
+  <style>
+    :root {
+      --primary: #2563eb;
+      --primary-dark: #1e3a8a;
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #1e293b;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --green: #16a34a;
+      --amber: #d97706;
+      --red: #dc2626;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: "Microsoft YaHei", "PingFang SC", sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+    header {
+      background: linear-gradient(135deg, #1e3a8a, #2563eb);
+      color: #fff;
+      padding: 20px 32px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      box-shadow: 0 2px 10px rgba(30,58,138,0.15);
+    }
+    header h1 { font-size: 20px; font-weight: 700; }
+    header p { font-size: 13px; opacity: 0.88; margin-top: 2px; }
+    .version-badge {
+      background: rgba(255,255,255,0.18);
+      padding: 5px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 22px auto;
+      padding: 0 18px 40px;
+    }
+    .tabs {
+      display: flex;
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 10px 20px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      border-radius: 10px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 600;
+      color: var(--muted);
+      transition: all 0.2s;
+    }
+    .tab-btn.active {
+      background: var(--primary);
+      color: #fff;
+      border-color: var(--primary);
+      box-shadow: 0 2px 8px rgba(37,99,235,0.25);
+    }
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+    .stat-card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 16px 18px;
+      border: 1px solid var(--border);
+    }
+    .stat-label { font-size: 13px; color: var(--muted); }
+    .stat-val { font-size: 28px; font-weight: 700; color: var(--primary-dark); margin-top: 4px; }
+    .stat-sub { font-size: 12px; color: var(--muted); margin-top: 2px; }
+    .card {
+      background: var(--card);
+      border-radius: 12px;
+      padding: 20px;
+      border: 1px solid var(--border);
+      margin-bottom: 18px;
+    }
+    .card h2 {
+      font-size: 16px;
+      margin-bottom: 14px;
+      color: var(--primary-dark);
+      border-left: 4px solid var(--primary);
+      padding-left: 10px;
+    }
+    .form-row {
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1.2fr auto;
+      gap: 10px;
+      align-items: end;
+    }
+    .field label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 4px; }
+    .field input, .field select {
+      width: 100%;
+      padding: 8px 10px;
+      border: 1px solid #cbd5e1;
+      border-radius: 8px;
+      font-size: 14px;
+    }
+    .btn {
+      padding: 9px 16px;
+      border: none;
+      border-radius: 8px;
+      font-size: 14px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .btn-primary { background: var(--primary); color: #fff; }
+    .btn-outline { background: #fff; color: var(--text); border: 1px solid #cbd5e1; }
+    .btn-danger { background: #fee2e2; color: var(--red); padding: 4px 10px; font-size: 12px; }
+    table { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: #f8fafc; color: var(--muted); font-weight: 600; }
+    .badge {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 12px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+    .b-high { background: #dcfce7; color: var(--green); }
+    .b-mid { background: #fef3c7; color: var(--amber); }
+    .b-low { background: #fee2e2; color: var(--red); }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .charts-grid {
+      display: grid;
+      grid-template-columns: 1.3fr 1fr;
+      gap: 18px;
+    }
+    canvas { width: 100%; max-width: 100%; display: block; }
+    .sim-box {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    .result-box {
+      background: #eff6ff;
+      border: 1px solid #bfdbfe;
+      border-radius: 10px;
+      padding: 16px;
+      margin-top: 14px;
+    }
+    .result-box h3 { font-size: 15px; color: var(--primary-dark); margin-bottom: 6px; }
+    .tip { font-size: 13px; color: var(--muted); margin-top: 8px; }
+  </style>
+</head>
+<body>
+  <header>
+    <div>
+      <h1>大学生课程成绩与学分绩点（GPA）可视化分析工具</h1>
+      <p>南通大学《计算机导论》实验四自选主题原型 · 纯前端本地运行（自动保存数据）</p>
+    </div>
+    <div class="version-badge">v1.2 迭代版</div>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('home', this)">1. 成绩录入与总览</button>
+      <button class="tab-btn" onclick="switchTab('charts', this)">2. 成绩可视化图表</button>
+      <button class="tab-btn" onclick="switchTab('simulator', this)">3. 目标 GPA 模拟预测</button>
+    </div>
+
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="stat-label">当前加权平均绩点（GPA）</div>
+        <div class="stat-val" id="statGpa">0.00</div>
+        <div class="stat-sub">5.0 绩点制（分数/10 - 5）</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">加权平均分</div>
+        <div class="stat-val" id="statAvg">0.0</div>
+        <div class="stat-sub">按课程学分加权计算</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">已修总学分</div>
+        <div class="stat-val" id="statCredits">0.0</div>
+        <div class="stat-sub" id="statCount">共 0 门课程</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-label">优良率（≥80分）</div>
+        <div class="stat-val" id="statGoodRate">0%</div>
+        <div class="stat-sub">助你快速评估学业状态</div>
+      </div>
+    </div>
+
+    <!-- Panel 1: Home -->
+    <div id="panel-home" class="panel active">
+      <div class="card">
+        <h2>添加课程成绩</h2>
+        <div class="form-row">
+          <div class="field">
+            <label>课程名称</label>
+            <input type="text" id="courseName" placeholder="例如：高等数学（上）" />
+          </div>
+          <div class="field">
+            <label>学分</label>
+            <input type="number" id="courseCredit" step="0.5" min="0.5" max="10" placeholder="如 4.0" />
+          </div>
+          <div class="field">
+            <label>成绩（0-100）</label>
+            <input type="number" id="courseScore" min="0" max="100" placeholder="如 88" />
+          </div>
+          <div class="field">
+            <label>课程类别</label>
+            <select id="courseType">
+              <option value="专业必修">专业必修</option>
+              <option value="公共基础">公共基础</option>
+              <option value="通识选修">通识选修</option>
+            </select>
+          </div>
+          <button class="btn btn-primary" onclick="addCourse()">+ 添加课程</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="toolbar">
+          <h2 style="margin-bottom:0;">已录入课程明细表</h2>
+          <div style="display:flex;gap:8px;">
+            <button class="btn btn-outline" onclick="exportCSV()">导出 CSV 表格</button>
+            <button class="btn btn-outline" onclick="resetDemo()">恢复示例数据</button>
+          </div>
+        </div>
+        <table>
+          <thead>
+            <tr>
+              <th>序号</th>
+              <th>课程名称</th>
+              <th>类别</th>
+              <th>学分</th>
+              <th>成绩</th>
+              <th>单科绩点</th>
+              <th>等级评价</th>
+              <th>操作</th>
+            </tr>
+          </thead>
+          <tbody id="courseTableBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Panel 2: Charts -->
+    <div id="panel-charts" class="panel">
+      <div class="charts-grid">
+        <div class="card">
+          <h2>各课程成绩柱状对比图</h2>
+          <canvas id="barCanvas" width="560" height="330"></canvas>
+          <p class="tip">注：绿色表示优秀（≥90），蓝色表示良好（80-89），橙色表示中等（70-79），红色表示需加强（&lt;70）。</p>
+        </div>
+        <div class="card">
+          <h2>不同课程类别学分占比图</h2>
+          <canvas id="pieCanvas" width="420" height="330"></canvas>
+          <p class="tip">注：直观展示专业必修、公共基础与通识选修的学分结构，方便规划选课。</p>
+        </div>
+      </div>
+    </div>
+
+    <!-- Panel 3: Simulator -->
+    <div id="panel-simulator" class="panel">
+      <div class="card">
+        <h2>下学期目标 GPA 模拟预测器</h2>
+        <div class="sim-box">
+          <div>
+            <div class="field" style="margin-bottom:12px;">
+              <label>期望达到的总目标 GPA（5.0 制，如 3.80）</label>
+              <input type="number" id="targetGpa" step="0.05" min="1.0" max="5.0" value="3.80" />
+            </div>
+            <div class="field" style="margin-bottom:14px;">
+              <label>下学期计划修读总学分（如 18）</label>
+              <input type="number" id="nextCredits" step="0.5" min="1" max="40" value="18" />
+            </div>
+            <button class="btn btn-primary" onclick="calcTarget()">计算所需平均分</button>
+          </div>
+          <div class="result-box" id="simResult">
+            <h3>预测分析结果</h3>
+            <p id="simText">点击左侧按钮，系统将根据你当前已修学分和绩点，自动算出下学期需要考到多少平均分才能达到目标 GPA。</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const DEMO_DATA = [
+      { name: "计算机导论", credit: 3.0, score: 92, type: "专业必修" },
+      { name: "高等数学（上）", credit: 5.0, score: 85, type: "公共基础" },
+      { name: "C++ 程序设计基础", credit: 4.0, score: 89, type: "专业必修" },
+      { name: "大学英语（一）", credit: 3.0, score: 82, type: "公共基础" },
+      { name: "线性代数", credit: 3.0, score: 78, type: "公共基础" },
+      { name: "思想道德与法治", credit: 2.0, score: 90, type: "通识选修" }
+    ];
+
+    let courses = JSON.parse(localStorage.getItem("ntu_gpa_courses") || "null") || [...DEMO_DATA];
+
+    function scoreToGpa(score) {
+      if (score < 60) return 0;
+      return Math.max(0, (score - 50) / 10);
+    }
+
+    function save() {
+      localStorage.setItem("ntu_gpa_courses", JSON.stringify(courses));
+    }
+
+    function switchTab(id, btn) {
+      document.querySelectorAll(".panel").forEach(p => p.classList.remove("active"));
+      document.querySelectorAll(".tab-btn").forEach(b => b.classList.remove("active"));
+      document.getElementById("panel-" + id).classList.add("active");
+      btn.classList.add("active");
+      if (id === "charts") drawCharts();
+      if (id === "simulator") calcTarget();
+    }
+
+    function render() {
+      let totalCred = 0, weightedScore = 0, weightedGpa = 0, goodCount = 0;
+      const tbody = document.getElementById("courseTableBody");
+      tbody.innerHTML = "";
+
+      courses.forEach((c, idx) => {
+        const gpa = scoreToGpa(c.score);
+        totalCred += c.credit;
+        weightedScore += c.score * c.credit;
+        weightedGpa += gpa * c.credit;
+        if (c.score >= 80) goodCount++;
+
+        let badge = '<span class="badge b-low">需加强</span>';
+        if (c.score >= 90) badge = '<span class="badge b-high">优秀</span>';
+        else if (c.score >= 80) badge = '<span class="badge b-high" style="background:#dbeafe;color:#1d4ed8;">良好</span>';
+        else if (c.score >= 70) badge = '<span class="badge b-mid">中等</span>';
+
+        const tr = document.createElement("tr");
+        tr.innerHTML = `
+          <td>${idx + 1}</td>
+          <td><strong>${c.name}</strong></td>
+          <td>${c.type}</td>
+          <td>${c.credit.toFixed(1)}</td>
+          <td>${c.score}</td>
+          <td>${gpa.toFixed(2)}</td>
+          <td>${badge}</td>
+          <td><button class="btn btn-danger" onclick="delCourse(${idx})">删除</button></td>
+        `;
+        tbody.appendChild(tr);
+      });
+
+      const avgGpa = totalCred ? weightedGpa / totalCred : 0;
+      const avgScore = totalCred ? weightedScore / totalCred : 0;
+      const goodRate = courses.length ? Math.round((goodCount / courses.length) * 100) : 0;
+
+      document.getElementById("statGpa").textContent = avgGpa.toFixed(2);
+      document.getElementById("statAvg").textContent = avgScore.toFixed(1);
+      document.getElementById("statCredits").textContent = totalCred.toFixed(1);
+      document.getElementById("statCount").textContent = `共 ${courses.length} 门课程`;
+      document.getElementById("statGoodRate").textContent = goodRate + "%";
+    }
+
+    function addCourse() {
+      const name = document.getElementById("courseName").value.trim();
+      const credit = parseFloat(document.getElementById("courseCredit").value);
+      const score = parseFloat(document.getElementById("courseScore").value);
+      const type = document.getElementById("courseType").value;
+      if (!name || isNaN(credit) || isNaN(score) || score < 0 || score > 100 || credit <= 0) {
+        alert("请完整填写课程名称、有效学分和 0-100 之间的成绩！");
+        return;
+      }
+      courses.push({ name, credit, score, type });
+      save();
+      render();
+      document.getElementById("courseName").value = "";
+      document.getElementById("courseCredit").value = "";
+      document.getElementById("courseScore").value = "";
+    }
+
+    function delCourse(idx) {
+      courses.splice(idx, 1);
+      save();
+      render();
+    }
+
+    function resetDemo() {
+      courses = [...DEMO_DATA];
+      save();
+      render();
+      drawCharts();
+    }
+
+    function exportCSV() {
+      let csv = "\uFEFF课程名称,课程类别,学分,成绩,单科绩点\n";
+      courses.forEach(c => {
+        csv += `${c.name},${c.type},${c.credit},${c.score},${scoreToGpa(c.score).toFixed(2)}\n`;
+      });
+      const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = "我的成绩单.csv";
+      a.click();
+    }
+
+    function drawCharts() {
+      // Bar Chart
+      const bc = document.getElementById("barCanvas");
+      const bctx = bc.getContext("2d");
+      bctx.clearRect(0, 0, bc.width, bc.height);
+      const padL = 45, padB = 55, padT = 25, padR = 20;
+      const chartW = bc.width - padL - padR;
+      const chartH = bc.height - padT - padB;
+
+      // Grid lines
+      bctx.strokeStyle = "#e2e8f0";
+      bctx.fillStyle = "#64748b";
+      bctx.font = "12px Microsoft YaHei";
+      for (let v = 0; v <= 100; v += 20) {
+        const y = padT + chartH - (v / 100) * chartH;
+        bctx.beginPath();
+        bctx.moveTo(padL, y);
+        bctx.lineTo(bc.width - padR, y);
+        bctx.stroke();
+        bctx.fillText(v, 14, y + 4);
+      }
+
+      if (courses.length > 0) {
+        const step = chartW / courses.length;
+        const barW = Math.min(46, step * 0.55);
+        courses.forEach((c, i) => {
+          const x = padL + i * step + (step - barW) / 2;
+          const h = (c.score / 100) * chartH;
+          const y = padT + chartH - h;
+          bctx.fillStyle = c.score >= 90 ? "#16a34a" : c.score >= 80 ? "#2563eb" : c.score >= 70 ? "#d97706" : "#dc2626";
+          bctx.fillRect(x, y, barW, h);
+          bctx.fillStyle = "#1e293b";
+          bctx.font = "bold 12px Microsoft YaHei";
+          bctx.fillText(c.score, x + barW / 2 - 8, y - 6);
+          bctx.font = "11px Microsoft YaHei";
+          const label = c.name.length > 5 ? c.name.slice(0, 5) + "…" : c.name;
+          bctx.fillText(label, x + barW / 2 - 22, padT + chartH + 20);
+        });
+      }
+
+      // Pie Chart
+      const pc = document.getElementById("pieCanvas");
+      const pctx = pc.getContext("2d");
+      pctx.clearRect(0, 0, pc.width, pc.height);
+      const byType = {};
+      let sumC = 0;
+      courses.forEach(c => { byType[c.type] = (byType[c.type] || 0) + c.credit; sumC += c.credit; });
+      const colors = { "专业必修": "#2563eb", "公共基础": "#16a34a", "通识选修": "#d97706" };
+      let start = -Math.PI / 2;
+      const cx = 140, cy = 155, r = 98;
+      let ly = 90;
+      Object.entries(byType).forEach(([type, cred]) => {
+        const slice = sumC ? (cred / sumC) * Math.PI * 2 : 0;
+        pctx.beginPath();
+        pctx.moveTo(cx, cy);
+        pctx.arc(cx, cy, r, start, start + slice);
+        pctx.closePath();
+        pctx.fillStyle = colors[type] || "#64748b";
+        pctx.fill();
+        start += slice;
+
+        // Legend
+        pctx.fillStyle = colors[type] || "#64748b";
+        pctx.fillRect(270, ly - 10, 14, 14);
+        pctx.fillStyle = "#1e293b";
+        pctx.font = "13px Microsoft YaHei";
+        const pct = sumC ? Math.round((cred / sumC) * 100) : 0;
+        pctx.fillText(`${type}：${cred.toFixed(1)}分 (${pct}%)`, 292, ly + 2);
+        ly += 36;
+      });
+    }
+
+    function calcTarget() {
+      const target = parseFloat(document.getElementById("targetGpa").value);
+      const nextC = parseFloat(document.getElementById("nextCredits").value);
+      let curC = 0, curWGpa = 0;
+      courses.forEach(c => { curC += c.credit; curWGpa += scoreToGpa(c.score) * c.credit; });
+      const curGpa = curC ? curWGpa / curC : 0;
+      const needGpa = ((target * (curC + nextC)) - curWGpa) / nextC;
+      const needScore = needGpa * 10 + 50;
+      const box = document.getElementById("simText");
+
+      if (needGpa > 5.0) {
+        box.innerHTML = `当前已修 <strong>${curC.toFixed(1)}</strong> 学分（GPA <strong>${curGpa.toFixed(2)}</strong>）。下学期修 <strong>${nextC}</strong> 学分，需要平均绩点达到 <strong>${needGpa.toFixed(2)}</strong>（超过满分 5.0），建议适当调低短期目标或分两个学期逐步拉升！`;
+      } else if (needGpa <= 0) {
+        box.innerHTML = `恭喜！你当前的 GPA（<strong>${curGpa.toFixed(2)}</strong>）已经高于目标，下学期只要保持正常及格即可轻松达成！`;
+      } else {
+        box.innerHTML = `当前已修 <strong>${curC.toFixed(1)}</strong> 学分（当前 GPA <strong>${curGpa.toFixed(2)}</strong>）。若要使总 GPA 达到 <strong>${target.toFixed(2)}</strong>，下学期 <strong>${nextC}</strong> 学分的加权平均绩点需达到 <strong>${needGpa.toFixed(2)}</strong>，折合加权平均分约 <strong>${needScore.toFixed(1)} 分</strong>。`;
+      }
+    }
+
+    render();
+    calcTarget();
+  </script>
+</body>
+</html>

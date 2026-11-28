@@ -1,0 +1,7 @@
+# 编译产物与系统临时文件
+*.exe
+*.o
+*.out
+~$*
+.DS_Store
+Thumbs.db
